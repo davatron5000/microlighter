@@ -66,6 +66,9 @@ npx --yes terser@5.43.1 "$element_bundle" \
   --comments false \
   --output "$minified_element_bundle"
 
+# Runs after minification, so the minified bundles are unchanged.
+node "$directory/scripts/static-grammar-imports.mjs"
+
 cp "$dist/microlighter.d.ts" "$minified_bundle_types"
 cp "$dist/micro-lighter-element.d.ts" "$minified_element_bundle_types"
 

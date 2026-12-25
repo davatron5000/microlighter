@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 
 test("build emits matching unminified and minified auto-run bundles", async () => {
@@ -58,4 +58,25 @@ test("build whitespace-minifies grammar and theme files", async () => {
   assert.match(grammar, /export default\{scopeName:"source\.js"/);
   assert.equal(theme.trim().split("\n").length, 1);
   assert.match(theme, /\[data-syntax-theme=(?:"github"|github)\]/);
+});
+
+test("build writes a literal import for every grammar so bundlers can follow them", async () => {
+  const grammars = (await readdir(new URL("../src/grammars/", import.meta.url)))
+    .map(file => `./grammars/${file}`);
+
+  for (const file of ["grammar-dependencies.js", "microlighter.js", "micro-lighter-element.js"]) {
+    const code = await readFile(new URL(`../dist/${file}`, import.meta.url), "utf8");
+    const imports = [...code.matchAll(/import\("([^"]+)"\)/g)].map(match => match[1]);
+
+    assert.deepEqual(imports.sort(), grammars.sort(), file);
+    assert.doesNotMatch(code, /import\(`/, file);
+  }
+});
+
+test("built grammar loader loads shipped grammars and ignores unknown ones", async () => {
+  const { createGrammarLoader } = await import("../dist/grammar-dependencies.js");
+
+  const loaded = await createGrammarLoader()(["json", "git-diff", "unknown", "constructor"]);
+
+  assert.deepEqual(Object.keys(loaded.languages).sort(), ["git-diff", "json"]);
 });
